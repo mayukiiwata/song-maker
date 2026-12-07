@@ -156,6 +156,7 @@
   <section>
     <button id="go" type="button">この内容で曲を作る</button>
     <div id="status"></div>
+    <button id="resetAll" type="button" style="margin-top:12px;background:#fff;border:1px solid var(--line);color:var(--sub);font-weight:400">入力をリセット（新しい曲を作る）</button>
   </section>
 
   <section id="results"></section>
@@ -639,6 +640,18 @@
     setTimeout(() => { $('buildStyle').textContent = '選んだ内容をスタイルに反映'; }, 1500);
   });
   renderBuilder();
+
+  // ---- 入力をリセット（APIキーと、できた曲は残す） ----
+  $('resetAll').addEventListener('click', () => {
+    if (!confirm('歌詞・ひらがな・スタイル・選んだボタンをすべて消して、最初からにします。よろしいですか？\n（APIキーと、できた曲はそのまま残ります）')) return;
+    ['lyrics', 'kana', 'style'].forEach(id => { $(id).value = ''; store.del('sm_' + id); });
+    store.del('sm_kana_src');
+    picks = {}; store.del('sm_picks'); renderBuilder();
+    $('suggestOut').innerHTML = ''; $('polishOut').innerHTML = '';
+    updateCounts();
+    setStatus('リセットしました。新しい歌詞を入れてください。');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 })();
 </script>
 </body>
