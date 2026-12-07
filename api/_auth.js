@@ -1,12 +1,22 @@
-// 共通：APIキーは画面で保存したものを毎回ヘッダーで受け取る（サーバーには保存しない）
-// 環境変数 APIFRAME_API_KEY があればそちらを予備として使う
+// 共通：APIキーの決め方
+// 1) 画面で保存した自分のキー（x-apiframe-key）があればそれを使う（サーバーには保存しない）
+// 2) なければ「お試し」：合言葉（x-trial-pass）がVercel環境変数 TRIAL_PASSWORD と一致したときだけ、
+//    オーナーのキー（環境変数 APIFRAME_API_KEY）を使う。合言葉はコードには書かない（リポジトリが公開のため）
 export function getKey(req, res) {
-  const key = req.headers['x-apiframe-key'] || process.env.APIFRAME_API_KEY;
-  if (!key) {
-    res.status(401).json({ error: 'APIキーが未設定です。画面上の「APIキー」欄に貼って保存してください' });
+  const own = req.headers['x-apiframe-key'];
+  if (own) return own;
+
+  const pass = req.headers['x-trial-pass'];
+  const trialPass = process.env.TRIAL_PASSWORD;
+  const ownerKey = process.env.APIFRAME_API_KEY;
+  if (pass && trialPass && ownerKey && pass === trialPass) return ownerKey;
+
+  if (pass) {
+    res.status(401).json({ error: 'お試し用の合言葉が違います（または、お試しは今使えません）' });
     return null;
   }
-  return key;
+  res.status(401).json({ error: 'APIキーが未設定です。画面上の「APIキー」欄に貼って保存するか、お試しの合言葉を入れてください' });
+  return null;
 }
 
 export const API_BASE = 'https://api.apiframe.ai/v2';
