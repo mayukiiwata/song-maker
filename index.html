@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歌詞から1曲メーカー</title>
+<style>
+  :root { --bg:#111418; --card:#1b2026; --line:#2c333b; --text:#e9edf1; --sub:#9aa6b2; --accent:#5fd4e0; --err:#ff7b7b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: var(--sub); margin: 0 0 20px; font-size: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  label { display:block; font-weight:600; margin-bottom: 6px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .row label { margin:0; }
+  textarea, select, input { width:100%; background:#0d1014; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font: inherit; font-size: 15px; }
+  textarea { resize: vertical; }
+  #lyrics { min-height: 320px; }
+  #style { min-height: 110px; }
+  .count { color: var(--sub); font-size: 12px; text-align:right; margin-top:4px; }
+  .count.over { color: var(--err); }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { font: inherit; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; background:#2a323b; color: var(--text); }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #go { width:100%; background: var(--accent); color:#0b1a1c; font-weight:700; font-size:17px; padding: 14px; }
+  .note { color: var(--sub); font-size: 13px; margin: 8px 0 0; }
+  #status { margin-top: 12px; font-size: 14px; color: var(--sub); min-height: 1.4em; }
+  #status.err { color: var(--err); }
+  .track { border-top: 1px solid var(--line); padding: 12px 0; }
+  .track:first-child { border-top: none; }
+  .track h3 { font-size: 15px; margin: 0 0 8px; }
+  audio { width: 100%; }
+  .actions { display:flex; gap:8px; margin-top: 8px; flex-wrap: wrap; }
+  .actions a { color: var(--accent); font-size: 14px; }
+  #results:empty { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>歌詞から1曲メーカー</h1>
+  <p class="lead">歌詞とスタイルを入れて、Mureka（Apiframe経由）で1曲作ります。1回の生成で2曲でき、6クレジット（約0.06ドル）かかります。</p>
+
+  <section id="keyCard">
+    <label for="key">はじめに：APIキー（最初の1回だけ）</label>
+    <p class="note" style="margin:0 0 8px">曲づくりの料金は、あなたのApiframeアカウントのクレジットから支払われます。<br>
+      <a href="https://apiframe.ai" target="_blank" rel="noopener" style="color:var(--accent)">Apiframeでキーを作る →</a>（登録時の100クレジットで約16回作れます）</p>
+    <input type="password" id="key" placeholder="ここにAPIキー（afk_〜）を貼る" autocomplete="off">
+    <button id="saveKey" type="button" style="margin-top:8px">保存する</button>
+    <p class="note">キーはこのブラウザの中だけに保存されます。使う端末（ブラウザ）ごとに1回保存してください。</p>
+  </section>
+  <section id="keyOk" hidden>
+    <div class="row"><span>APIキー設定済み（このブラウザに保存）</span><button id="editKey" type="button">変更</button></div>
+  </section>
+
+  <section>
+    <div class="row">
+      <label for="lyrics">歌詞</label>
+      <button id="autoTag" type="button">セクション見出しを自動で付ける</button>
+    </div>
+    <textarea id="lyrics" placeholder="段落ごとに空行を入れてください。空欄にするとスタイルから歌詞も自動で作ります。"></textarea>
+    <div class="count" id="lyricsCount">0 / 3000</div>
+    <p class="note">見出し（[Verse] [Chorus] など）は歌われません。同じ書き出しで始まる段落をサビと判断します。付けた後に手で直せます。</p>
+  </section>
+
+  <section>
+    <label for="style">スタイル（英語推奨）</label>
+    <textarea id="style" placeholder="例：Japanese rock ballad, emotional, 88 BPM, piano and acoustic guitar"></textarea>
+    <div class="count" id="styleCount">0 / 1024</div>
+    <div class="grid" style="margin-top:10px">
+      <div>
+        <label for="vocal">ボーカル</label>
+        <select id="vocal">
+          <option value="">おまかせ</option>
+          <option value="male vocal">男性</option>
+          <option value="female vocal">女性</option>
+        </select>
+      </div>
+      <div>
+        <label for="version">モデル</label>
+        <select id="version">
+          <option value="mureka-9">Mureka V9（標準）</option>
+          <option value="mureka-8">Mureka V8</option>
+          <option value="mureka-o2">Mureka O2</option>
+          <option value="mureka-7.6">Mureka V7.6</option>
+          <option value="auto">自動</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <button id="go" type="button">この内容で曲を作る</button>
+    <div id="status"></div>
+  </section>
+
+  <section id="results"></section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  // ---- 下書きの保存・復元 ----
+  for (const id of ['lyrics', 'style', 'vocal', 'version']) {
+    const v = store.get('sm_' + id);
+    if (v !== null) $(id).value = v;
+    $(id).addEventListener('input', () => { store.set('sm_' + id, $(id).value); updateCounts(); });
+  }
+
+  function updateCounts() {
+    const l = $('lyrics').value.length, s = fullPrompt().length;
+    $('lyricsCount').textContent = `${l} / 3000`;
+    $('lyricsCount').classList.toggle('over', l > 3000);
+    $('styleCount').textContent = `${s} / 1024（ボーカル指定込み）`;
+    $('styleCount').classList.toggle('over', s > 1024);
+  }
+
+  function fullPrompt() {
+    const style = $('style').value.trim();
+    const vocal = $('vocal').value;
+    return vocal ? (style ? `${style}, ${vocal}` : vocal) : style;
+  }
+
+  // ---- セクション見出しの自動付与 ----
+  function autoTag(text) {
+    const stanzas = text.replace(/\r/g, '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    if (!stanzas.length) return text;
+    const key = s => s.split('\n')[0].replace(/[\s　、。,.!?！？]/g, '').slice(0, 5);
+    const counts = {};
+    stanzas.forEach(s => { const k = key(s); counts[k] = (counts[k] || 0) + 1; });
+    const isChorus = stanzas.map(s => counts[key(s)] > 1 && key(s).length > 0);
+
+    const labels = [];
+    let verseNo = 0, seenChorus = false;
+    const lastChorus = isChorus.lastIndexOf(true);
+    // サビの直前の段落（サビでないもの）はプレサビ扱い
+    for (let i = 0; i < stanzas.length; i++) {
+      if (isChorus[i]) {
+        labels.push(i === lastChorus && seenChorus ? 'Final Chorus' : 'Chorus');
+        seenChorus = true;
+        continue;
+      }
+      const nextIsChorus = isChorus[i + 1];
+      const prevIsChorus = i > 0 && isChorus[i - 1];
+      if (nextIsChorus && !prevIsChorus && i > 0) labels.push('Pre-Chorus');
+      else if (!seenChorus) labels.push(`Verse ${++verseNo}`);
+      else if (i > lastChorus) labels.push('Outro');
+      else labels.push('Bridge');
+    }
+    if (!isChorus.includes(true)) { // サビが見つからない場合は順番に付ける
+      return '[Intro]\n\n' + stanzas.map((s, i) => `[Verse ${i + 1}]\n${s}`).join('\n\n') + '\n\n[Outro]';
+    }
+    let out = '[Intro]\n\n' + stanzas.map((s, i) => `[${labels[i]}]\n${s}`).join('\n\n');
+    if (labels[labels.length - 1] !== 'Outro') out += '\n\n[Outro]';
+    return out;
+  }
+
+  $('autoTag').addEventListener('click', () => {
+    const t = $('lyrics').value;
+    if (/^\s*\[[^\]]+\]/m.test(t) && !confirm('すでに見出しがあるようです。付け直しますか？')) return;
+    const cleaned = t.replace(/^\s*\[[^\]]+\]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    $('lyrics').value = autoTag(cleaned);
+    store.set('sm_lyrics', $('lyrics').value);
+    updateCounts();
+  });
+
+  // ---- API呼び出し ----
+  // ---- APIキー（このブラウザだけに保存） ----
+  function updateKeyUI() {
+    const has = !!store.get('sm_key');
+    $('keyCard').hidden = has;
+    $('keyOk').hidden = !has;
+  }
+  $('saveKey').addEventListener('click', () => {
+    const k = $('key').value.trim();
+    if (!k) return alert('APIキーを貼ってください');
+    store.set('sm_key', k);
+    $('key').value = '';
+    updateKeyUI();
+  });
+  $('editKey').addEventListener('click', () => { $('keyCard').hidden = false; $('keyOk').hidden = true; });
+  updateKeyUI();
+
+  function headers() {
+    const h = { 'Content-Type': 'application/json' };
+    const k = store.get('sm_key');
+    if (k) h['x-apiframe-key'] = k;
+    return h;
+  }
+
+  async function call(url, opts = {}) {
+    const r = await fetch(url, { ...opts, headers: headers() });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `エラー（${r.status}）`);
+    return data;
+  }
+
+  function setStatus(msg, isErr = false) {
+    $('status').textContent = msg;
+    $('status').classList.toggle('err', isErr);
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const FAIL = ['FAILED', 'ERROR', 'CANCELED', 'CANCELLED'];
+
+  async function poll(jobId) {
+    const start = Date.now();
+    while (Date.now() - start < 10 * 60 * 1000) {
+      const d = await call(`/api/job?id=${encodeURIComponent(jobId)}`);
+      if (d.status === 'COMPLETED') return d.tracks;
+      if (FAIL.includes(d.status)) throw new Error('生成に失敗しました' + (d.error ? '：' + d.error : ''));
+      const sec = Math.round((Date.now() - start) / 1000);
+      setStatus(`作曲中…（${sec}秒経過・状態：${d.status || '待機中'}）通常1〜3分ほどかかります`);
+      await sleep(5000);
+    }
+    throw new Error('10分たっても終わりませんでした。後でページを開き直すと続きを確認します');
+  }
+
+  function fmt(sec) { sec = Math.round(sec || 0); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+
+  function showTracks(tracks) {
+    const box = $('results');
+    box.innerHTML = '';
+    tracks.forEach((t, i) => {
+      const div = document.createElement('div');
+      div.className = 'track';
+      const name = `song_${new Date().toISOString().slice(0, 10)}_${i + 1}`;
+      const dl = `/api/download?url=${encodeURIComponent(t.audioUrl)}&name=${name}`;
+      div.innerHTML = `<h3>候補 ${i + 1}（${fmt(t.duration)}）</h3>
+        <audio controls preload="none" src="${t.audioUrl}"></audio>
+        <div class="actions"><button type="button" data-dl="${dl}" data-name="${name}">MP3を保存</button>
+        <a href="${t.audioUrl}" target="_blank" rel="noopener">別タブで開く</a></div>`;
+      box.appendChild(div);
+    });
+    box.querySelectorAll('button[data-dl]').forEach(b => b.addEventListener('click', () => download(b)));
+  }
+
+  async function download(btn) {
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const r = await fetch(btn.dataset.dl, { headers: headers() });
+      if (!r.ok) throw new Error(`保存に失敗しました（${r.status}）`);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = btn.dataset.name + '.mp3';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) { alert(e.message); }
+    btn.disabled = false; btn.textContent = 'MP3を保存';
+  }
+
+  async function run(jobId) {
+    $('go').disabled = true;
+    try {
+      const tracks = await poll(jobId);
+      store.del('sm_job');
+      store.set('sm_last', JSON.stringify(tracks));
+      showTracks(tracks);
+      setStatus('できました。2曲の候補から好きな方を選んでください。');
+    } catch (e) {
+      setStatus(e.message, true);
+      if (!/後でページ/.test(e.message)) store.del('sm_job');
+    } finally {
+      $('go').disabled = false;
+    }
+  }
+
+  $('go').addEventListener('click', async () => {
+    const lyrics = $('lyrics').value, promptText = fullPrompt();
+    if (!store.get('sm_key')) return setStatus('先に「APIキー」を保存してください', true);
+    if (!promptText) return setStatus('スタイルを入力してください', true);
+    if (lyrics.length > 3000 || promptText.length > 1024) return setStatus('文字数オーバーです', true);
+    if (!confirm('6クレジット（約0.06ドル）を使って生成します。よろしいですか？')) return;
+    $('go').disabled = true;
+    setStatus('送信中…');
+    try {
+      const { jobId } = await call('/api/generate', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: promptText, lyrics, modelVersion: $('version').value }),
+      });
+      store.set('sm_job', jobId);
+      await run(jobId);
+    } catch (e) {
+      setStatus(e.message, true);
+      $('go').disabled = false;
+    }
+  });
+
+  // ---- 起動時：前回の結果・途中のジョブを復元 ----
+  updateCounts();
+  try { const last = JSON.parse(store.get('sm_last') || 'null'); if (last?.length) showTracks(last); } catch {}
+  const pending = store.get('sm_job');
+  if (pending) { setStatus('前回の生成の続きを確認しています…'); run(pending); }
+
+  window.__autoTag = autoTag; // テスト用
+})();
+</script>
+</body>
+</html>
