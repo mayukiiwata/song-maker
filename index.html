@@ -44,6 +44,10 @@
   .sug h4 { margin:0 0 4px; font-size:15px; }
   .sug .chords { font-family: ui-monospace, Menlo, monospace; font-size:14px; color: var(--accent); word-break: break-all; }
   .sug .why { color: var(--sub); font-size:13px; margin:4px 0 8px; }
+  .bgroup { margin-bottom: 10px; }
+  .bgroup .bt { font-size:13px; color: var(--sub); margin-bottom: 4px; }
+  .chip { background:#fff; color: var(--text); border:1px solid var(--line); border-radius:999px; padding:5px 12px; margin:0 6px 6px 0; font-weight:400; font-size:14px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color:#fff; }
   #results:empty { display:none; }
 </style>
 </head>
@@ -84,7 +88,11 @@
   </section>
 
   <section>
-    <label for="style">スタイル（英語推奨）</label>
+    <label>スタイルをかんたんに作る</label>
+    <p class="note" style="margin:0 0 8px">好きなものを選んで「スタイルに反映」を押すと、英語のスタイル文が下の欄に入ります（テンポ・コードの指定は残ります）。</p>
+    <div id="builder"></div>
+    <button id="buildStyle" type="button" style="margin:6px 0 16px">選んだ内容をスタイルに反映</button>
+    <label for="style">スタイル（英語推奨・手で直してもOK）</label>
     <textarea id="style" placeholder="例：Japanese rock ballad, emotional, 88 BPM, piano and acoustic guitar"></textarea>
     <div class="count" id="styleCount">0 / 1024</div>
     <div class="grid" style="margin-top:10px">
@@ -398,6 +406,71 @@
 
   window.__autoTag = autoTag; // テスト用
   window.__suggest = suggest;
+
+  // ---- スタイルをかんたんに作る（日本語で選ぶ→英語の文に） ----
+  const BUILDER = [
+    { id:'genre', title:'ジャンル（1つ）', single:true, items:[
+      ['ロックバラード','Japanese rock ballad'], ['J-POP','J-pop'], ['アコースティック','acoustic pop'], ['シティポップ','city pop'],
+      ['アニソン風','anime song, energetic J-rock'], ['EDM','EDM, electronic dance'], ['ジャズ','jazz'], ['ヒップホップ','hip hop'] ] },
+    { id:'mood', title:'雰囲気', items:[
+      ['切ない','emotional, bittersweet'], ['前向き','hopeful, uplifting'], ['明るい','bright, cheerful'],
+      ['しっとり','calm, intimate'], ['激しい','intense, powerful'], ['壮大','cinematic, epic'] ] },
+    { id:'inst', title:'楽器', items:[
+      ['ピアノ','piano'], ['アコギ','acoustic guitar'], ['エレキ','electric guitar'], ['ストリングス','strings'],
+      ['シンセ','synthesizer'], ['ドラム強め','punchy drums'] ] },
+    { id:'arr', title:'展開', items:[
+      ['静かに始まる','quiet intimate verses'], ['サビで盛り上がる','powerful soaring chorus with full band'],
+      ['最後は明るく','last chorus uplifting and resolving to major'], ['間奏にソロ','instrumental solo in the middle'],
+      ['声だけのブレイク','a cappella break before the last chorus'] ] },
+    { id:'voice', title:'歌い方', items:[
+      ['力強く','powerful vocals'], ['やさしく','soft gentle vocals'], ['息まじり','breathy vocals'], ['感情たっぷり','heartfelt emotional vocals'] ] },
+  ];
+  let picks = {};
+  try { picks = JSON.parse(store.get('sm_picks') || '{}') || {}; } catch { picks = {}; }
+
+  function renderBuilder() {
+    const box = $('builder');
+    box.innerHTML = '';
+    BUILDER.forEach(g => {
+      const wrap = document.createElement('div');
+      wrap.className = 'bgroup';
+      wrap.innerHTML = `<div class="bt">${g.title}</div>`;
+      g.items.forEach(([ja, en]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + ((picks[g.id] || []).includes(ja) ? ' on' : '');
+        b.textContent = ja;
+        b.addEventListener('click', () => {
+          let cur = picks[g.id] || [];
+          if (cur.includes(ja)) cur = cur.filter(x => x !== ja);
+          else cur = g.single ? [ja] : [...cur, ja];
+          picks[g.id] = cur;
+          store.set('sm_picks', JSON.stringify(picks));
+          renderBuilder();
+        });
+        wrap.appendChild(b);
+      });
+      box.appendChild(wrap);
+    });
+  }
+
+  $('buildStyle').addEventListener('click', () => {
+    const en = id => {
+      const g = BUILDER.find(x => x.id === id);
+      return (picks[id] || []).map(ja => (g.items.find(i => i[0] === ja) || [])[1]).filter(Boolean);
+    };
+    const cur = $('style').value;
+    const keep = [/\d+\s*BPM/i, /key of [^,]+/i, /chord progression [^,]+/i]
+      .map(re => (cur.match(re) || [])[0]).filter(Boolean).map(x => x.trim());
+    const parts = [...en('genre'), ...en('mood'), ...keep, ...en('inst'), ...en('arr'), ...en('voice')];
+    if (!parts.length) return alert('どれか1つ以上選んでください');
+    $('style').value = parts.join(', ');
+    store.set('sm_style', $('style').value);
+    updateCounts();
+    $('buildStyle').textContent = 'スタイルに反映しました';
+    setTimeout(() => { $('buildStyle').textContent = '選んだ内容をスタイルに反映'; }, 1500);
+  });
+  renderBuilder();
 })();
 </script>
 </body>
