@@ -13,7 +13,8 @@ export function getKey(req, res) {
   if (pass && trialPass && ownerKey && pass === trialPass) return ownerKey;
 
   if (pass) {
-    res.status(401).json({ error: 'お試し用の合言葉が違います（または、お試しは今使えません）' });
+    const why = !trialPass || !ownerKey ? 'お試しは今使えません（サーバー側の設定がまだです）' : 'お試し用の合言葉が違います';
+    res.status(401).json({ error: why });
     return null;
   }
   res.status(401).json({ error: 'APIキーが未設定です。画面上の「APIキー」欄に貼って保存するか、お試しの合言葉を入れてください' });
