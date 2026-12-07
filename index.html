@@ -262,6 +262,7 @@
   $('saveKey').addEventListener('click', () => {
     const k = $('key').value.trim();
     if (!k) return alert('APIキーを貼ってください');
+    if (!/^afk_/.test(k) && !confirm('ApiframeのAPIキーは「afk_」で始まります。お試しの合言葉なら、下の「お試しで使う」の欄に入れてください。\nこのまま保存しますか？')) return;
     store.set('sm_key', k);
     $('key').value = '';
     updateKeyUI();
@@ -270,6 +271,7 @@
   $('saveTrial').addEventListener('click', () => {
     const p = $('trialPass').value.trim();
     if (!p) return alert('お試しの合言葉を入れてください');
+    store.del('sm_key'); // 保存済みのキー（まちがって入れたものも含む）より、お試しを優先する
     store.set('sm_trial', p); $('trialPass').value = ''; updateKeyUI();
     setStatus('お試しモードにしました。歌詞とスタイルを入れて「この内容で曲を作る」を押してください。');
   });
