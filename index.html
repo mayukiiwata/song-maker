@@ -342,8 +342,10 @@
     const text = `「${title}」をshiwoonで作りました🎵 歌詞から曲ができるアプリ → ${location.origin}`;
     btn.disabled = true; btn.textContent = '準備中…';
     try {
-      const r = await fetch(btn.dataset.share);
-      if (r.ok) {
+      // ファイルをそのまま送るのはスマホだけ（パソコンのLINEなどはファイルを受け取れず、置き場所の文字が送られてしまうため）
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+      const r = isMobile ? await fetch(btn.dataset.share) : null;
+      if (r && r.ok) {
         const file = new File([await r.blob()], btn.dataset.name + '.mp3', { type: 'audio/mpeg' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title, text });
