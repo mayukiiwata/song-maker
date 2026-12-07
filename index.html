@@ -7,29 +7,30 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-  :root { --bg:#111418; --card:#1b2026; --line:#2c333b; --text:#e9edf1; --sub:#9aa6b2; --accent:#5fd4e0; --err:#ff7b7b; }
+  :root { --bg:#ffffff; --card:#ffffff; --line:#e3e8ec; --text:#1f2329; --sub:#6b7680; --accent:#1aa6b5; --accent-weak:#e8f6f8; --err:#d64545; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
   main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .brand { margin: 0 0 10px; }
-  .brand img { display:block; width: 100%; max-width: 380px; height:auto; background:#fff; border-radius: 12px; padding: 10px 14px; }
+  .brand img { display:block; width: 100%; max-width: 380px; height:auto; }
   .lead { color: var(--sub); margin: 0 0 20px; font-size: 14px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
   label { display:block; font-weight:600; margin-bottom: 6px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
   .row label { margin:0; }
-  textarea, select, input { width:100%; background:#0d1014; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font: inherit; font-size: 15px; }
+  textarea, select, input { width:100%; background:#fafbfc; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font: inherit; font-size: 15px; }
   textarea { resize: vertical; }
   #lyrics { min-height: 320px; }
   #style { min-height: 110px; }
   .count { color: var(--sub); font-size: 12px; text-align:right; margin-top:4px; }
   .count.over { color: var(--err); }
   .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  button { font: inherit; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; background:#2a323b; color: var(--text); }
-  button:hover { filter: brightness(1.15); }
+  button { font: inherit; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; background:var(--accent-weak); color: var(--accent); font-weight:600; }
+  button:hover { filter: brightness(0.96); }
+  textarea:focus, select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
-  #go { width:100%; background: var(--accent); color:#0b1a1c; font-weight:700; font-size:17px; padding: 14px; }
+  #go { width:100%; background: var(--accent); color:#fff; font-weight:700; font-size:17px; padding: 14px; }
   .note { color: var(--sub); font-size: 13px; margin: 8px 0 0; }
   #status { margin-top: 12px; font-size: 14px; color: var(--sub); min-height: 1.4em; }
   #status.err { color: var(--err); }
