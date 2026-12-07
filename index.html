@@ -74,6 +74,16 @@
     <input type="password" id="key" placeholder="ここにAPIキー（afk_〜）を貼る" autocomplete="off">
     <button id="saveKey" class="must" type="button" style="margin-top:8px">保存する</button>
     <p class="note">キーはこのブラウザの中だけに保存されます。使う端末（ブラウザ）ごとに1回保存してください。</p>
+    <div id="trialBox" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+      <div id="trialForm">
+        <label for="trialPass">キーがなくても、お試しで1回だけ作れます</label>
+        <p class="note" style="margin:0 0 8px">合言葉を知っている方は、ここに入れてください（1回で2曲できます）。</p>
+        <input type="password" id="trialPass" placeholder="お試しの合言葉" autocomplete="off">
+        <button id="saveTrial" class="must" type="button" style="margin-top:8px">お試しで使う</button>
+      </div>
+      <p id="trialOk" class="note" hidden style="color:var(--must);font-weight:600">お試しモードです。あと1回、曲を作れます。</p>
+      <p id="trialUsed" class="note" hidden>お試しは使用済みです。続けて作るには、上の欄に自分のAPIキーを保存してください。</p>
+    </div>
   </section>
   <section id="keyOk" hidden>
     <div class="row"><span>APIキー設定済み（このブラウザに保存）</span><button id="editKey" type="button">変更</button></div>
@@ -244,6 +254,10 @@
     const has = !!store.get('sm_key');
     $('keyCard').hidden = has;
     $('keyOk').hidden = !has;
+    const trial = !!store.get('sm_trial'), used = store.get('sm_trial_used') === '1';
+    $('trialForm').hidden = trial || used;
+    $('trialOk').hidden = !trial;
+    $('trialUsed').hidden = !(used && !trial);
   }
   $('saveKey').addEventListener('click', () => {
     const k = $('key').value.trim();
@@ -253,12 +267,19 @@
     updateKeyUI();
   });
   $('editKey').addEventListener('click', () => { $('keyCard').hidden = false; $('keyOk').hidden = true; });
+  $('saveTrial').addEventListener('click', () => {
+    const p = $('trialPass').value.trim();
+    if (!p) return alert('お試しの合言葉を入れてください');
+    store.set('sm_trial', p); $('trialPass').value = ''; updateKeyUI();
+    setStatus('お試しモードにしました。歌詞とスタイルを入れて「この内容で曲を作る」を押してください。');
+  });
   updateKeyUI();
 
   function headers() {
     const h = { 'Content-Type': 'application/json' };
     const k = store.get('sm_key');
     if (k) h['x-apiframe-key'] = k;
+    else if (store.get('sm_trial')) h['x-trial-pass'] = store.get('sm_trial');
     return h;
   }
 
@@ -303,12 +324,41 @@
       div.innerHTML = `<h3></h3>
         <audio controls preload="none" src="${t.audioUrl}"></audio>
         <div class="actions"><button type="button" data-dl="${dl}">MP3を保存</button>
+        <button type="button" data-share="${dl}">友達に送る</button>
         <a href="${t.audioUrl}" target="_blank" rel="noopener">別タブで開く</a></div>`;
       div.querySelector('h3').textContent = `${t.title ? t.title + '　' : ''}候補 ${i + 1}（${fmt(t.duration)}）`;
-      div.querySelector('button').dataset.name = name;
+      div.querySelectorAll('button').forEach(b => { b.dataset.name = name; b.dataset.title = t.title || ''; b.dataset.url = t.audioUrl; });
       box.appendChild(div);
     });
     box.querySelectorAll('button[data-dl]').forEach(b => b.addEventListener('click', () => download(b)));
+    box.querySelectorAll('button[data-share]').forEach(b => b.addEventListener('click', () => shareSong(b)));
+  }
+
+  // 友達に送る：スマホならLINE・メッセージなどに曲ファイルをそのまま送る。できない環境ではリンクを送る
+  async function shareSong(btn) {
+    const title = btn.dataset.title || 'shiwoon';
+    const text = `「${title}」をshiwoonで作りました🎵 歌詞から曲ができるアプリ → ${location.origin}`;
+    btn.disabled = true; btn.textContent = '準備中…';
+    try {
+      const r = await fetch(btn.dataset.share);
+      if (r.ok) {
+        const file = new File([await r.blob()], btn.dataset.name + '.mp3', { type: 'audio/mpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title, text });
+          return;
+        }
+      }
+      if (navigator.share) { await navigator.share({ title, text, url: btn.dataset.url }); return; }
+      const msg = `${text}\n曲はこちら：${btn.dataset.url}`;
+      try { await navigator.clipboard.writeText(msg); } catch {}
+      if (confirm('送る文章とリンクをコピーしました。LINEで送りますか？\n（キャンセルすると、コピーした文章を好きなアプリに貼り付けられます）')) {
+        window.open('https://line.me/R/share?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      }
+    } catch (e) {
+      if (e && e.name !== 'AbortError') alert('送れませんでした：' + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '友達に送る';
+    }
   }
 
   async function download(btn) {
@@ -342,6 +392,7 @@
       const tracks = (await poll(jobId)).map((t, i) => ({ ...t, title: meta.title, fname: `${meta.base}_${i + 1}` }));
       store.del('sm_job');
       store.set('sm_last', JSON.stringify(tracks));
+      if (!store.get('sm_key') && store.get('sm_trial')) { store.del('sm_trial'); store.set('sm_trial_used', '1'); updateKeyUI(); }
       showTracks(tracks);
       setStatus('できました。2曲の候補から好きな方を選んでください。');
     } catch (e) {
@@ -470,7 +521,7 @@
 
   $('go').addEventListener('click', async () => {
     const promptText = fullPrompt();
-    if (!store.get('sm_key')) return setStatus('先に「APIキー」を保存してください', true);
+    if (!store.get('sm_key') && !store.get('sm_trial')) return setStatus(store.get('sm_trial_used') === '1' ? 'お試しは使用済みです。自分のAPIキーを保存してください' : '先に「APIキー」を保存するか、お試しの合言葉を入れてください', true);
     let lyrics = $('lyrics').value;
     if (lyrics.trim() && !$('useKanji').checked) {
       const stale = $('kana').value.trim() && store.get('sm_kana_src') !== lyrics;
@@ -501,6 +552,7 @@
       await run(jobId);
     } catch (e) {
       setStatus(e.message, true);
+      if (/合言葉/.test(e.message)) { store.del('sm_trial'); updateKeyUI(); }
       $('go').disabled = false;
     }
   });
