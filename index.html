@@ -316,7 +316,7 @@
     tokenizerPromise = new Promise((resolve, reject) => {
       const sc = document.createElement('script');
       sc.src = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js';
-      sc.onload = () => kuromoji.builder({ dicPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/' })
+      sc.onload = () => kuromoji.builder({ dicPath: '/kuromoji-dict/' })
         .build((err, tk) => err ? reject(err) : resolve(tk));
       sc.onerror = () => reject(new Error('辞書の読み込みに失敗しました'));
       document.head.appendChild(sc);
