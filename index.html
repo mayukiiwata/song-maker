@@ -7,7 +7,8 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-  :root { --bg:#ffffff; --card:#ffffff; --line:#e3e8ec; --text:#1f2329; --sub:#6b7680; --accent:#1aa6b5; --accent-weak:#e8f6f8; --err:#d64545; }
+  :root { --bg:#ffffff; --card:#ffffff; --line:#e3e8ec; --text:#1f2329; --sub:#6b7680; --accent:#1aa6b5; --accent-weak:#e8f6f8; --err:#d64545; --must:#e2557f; }
+  button.must { background: var(--must); color:#fff; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
   main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -71,7 +72,7 @@
     <p class="note" style="margin:0 0 8px">曲づくりの料金は、あなたのApiframeアカウントのクレジットから支払われます。<br>
       <a href="https://apiframe.ai" target="_blank" rel="noopener" style="color:var(--accent)">Apiframeでキーを作る →</a>（登録時の100クレジットで約16回作れます）</p>
     <input type="password" id="key" placeholder="ここにAPIキー（afk_〜）を貼る" autocomplete="off">
-    <button id="saveKey" type="button" style="margin-top:8px">保存する</button>
+    <button id="saveKey" class="must" type="button" style="margin-top:8px">保存する</button>
     <p class="note">キーはこのブラウザの中だけに保存されます。使う端末（ブラウザ）ごとに1回保存してください。</p>
   </section>
   <section id="keyOk" hidden>
@@ -107,7 +108,7 @@
 
     <div class="row" style="margin-top:16px">
       <label for="kana">歌わせる歌詞（ひらがな）</label>
-      <button id="toKanaBtn" type="button">ひらがなに変換</button>
+      <button id="toKanaBtn" class="must" type="button">ひらがなに変換</button>
     </div>
     <textarea id="kana" placeholder="「ひらがなに変換」を押すと、上の歌詞がひらがなになってここに入ります。読み間違いがないか確認して、直してから曲を作ってください。"></textarea>
     <p class="note">漢字の読み間違い（例：「掌」を「しょう」と歌う）を防ぐため、曲づくりにはこの欄の歌詞を使います。自動変換も読みを間違えることがあるので、必ず確認してください。</p>
@@ -127,7 +128,7 @@
     <label>スタイルをかんたんに作る</label>
     <p class="note" style="margin:0 0 8px">好きなものを選んで「スタイルに反映」を押すと、英語のスタイル文が下の欄に入ります（テンポ・コードの指定は残ります）。</p>
     <div id="builder"></div>
-    <button id="buildStyle" type="button" style="margin:6px 0 16px">選んだ内容をスタイルに反映</button>
+    <button id="buildStyle" class="must" type="button" style="margin:6px 0 16px">選んだ内容をスタイルに反映</button>
     <label for="style">スタイル（英語推奨・手で直してもOK）</label>
     <textarea id="style" placeholder="例：Japanese rock ballad, emotional, 88 BPM, piano and acoustic guitar"></textarea>
     <div class="count" id="styleCount">0 / 1024</div>
