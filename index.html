@@ -24,6 +24,15 @@
   #lyrics { min-height: 320px; }
   #style { min-height: 110px; }
   #kana { min-height: 260px; }
+  details#polishBox { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background: var(--accent-weak); }
+  details#polishBox summary { cursor:pointer; font-weight:600; color: var(--accent); }
+  details#polishBox button { background:#fff; border:1px solid var(--line); white-space: nowrap; }
+  .grid3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top:10px; }
+  .grid3 label { font-size:13px; }
+  .cmp2 { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top:12px; }
+  .cmp2 pre { white-space: pre-wrap; margin:0; font: inherit; font-size:14px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px; min-height:200px; }
+  .cmp2 textarea { min-height:200px; font-size:14px; background:#fff; }
+  @media (max-width: 560px) { .cmp2, .grid3 { grid-template-columns: 1fr; } }
   .count { color: var(--sub); font-size: 12px; text-align:right; margin-top:4px; }
   .count.over { color: var(--err); }
   .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -77,6 +86,24 @@
     <textarea id="lyrics" placeholder="段落ごとに空行を入れてください。空欄にするとスタイルから歌詞も自動で作ります。"></textarea>
     <div class="count" id="lyricsCount">0 / 3000</div>
     <p class="note">見出し（[Verse] [Chorus] など）は歌われません。同じ書き出しで始まる段落をサビと判断します。付けた後に手で直せます。</p>
+
+    <details id="polishBox">
+      <summary>歌詞を整える（任意・Claude AIを使用）</summary>
+      <p class="note" style="margin-top:6px">韻を踏ませたり、文字量を曲に合う量に増減したりした手直し案を作ります。使わない場合は開かなくてOKです。</p>
+      <div id="ckeyCard">
+        <p class="note">ClaudeのAPIキーが必要です（料金はあなたのAnthropicアカウントから。1回 約1〜3円）。<a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent)">キーを作る →</a></p>
+        <input type="password" id="ckey" placeholder="ここにClaudeのAPIキー（sk-ant-〜）を貼る" autocomplete="off">
+        <button id="saveCkey" type="button" style="margin-top:8px">保存する</button>
+      </div>
+      <div id="ckeyOk" class="row" hidden style="margin-top:8px"><span class="note" style="margin:0">Claudeのキー設定済み（このブラウザに保存）</span><button id="editCkey" type="button">変更</button></div>
+      <div class="grid3">
+        <div><label for="pRhyme">韻</label><select id="pRhyme"><option value="light">控えめに踏む</option><option value="strong">しっかり踏む</option><option value="none">気にしない</option></select></div>
+        <div><label for="pLength">文字量</label><select id="pLength"><option value="fit">曲に合う量に</option><option value="shorter">減らす</option><option value="same">そのまま</option><option value="longer">増やす</option></select></div>
+        <div><label for="pKeep">元の言葉</label><select id="pKeep"><option value="some">意味は残す</option><option value="most">ほぼ残す</option><option value="bold">大胆に</option></select></div>
+      </div>
+      <button id="polishBtn" type="button" style="margin-top:10px">歌詞を整える</button>
+      <div id="polishOut"></div>
+    </details>
 
     <div class="row" style="margin-top:16px">
       <label for="kana">歌わせる歌詞（ひらがな）</label>
@@ -364,6 +391,66 @@
   });
   try { $('useKanji').checked = store.get('sm_useKanji') === '1'; } catch {}
   $('useKanji').addEventListener('change', () => store.set('sm_useKanji', $('useKanji').checked ? '1' : '0'));
+
+  // ---- 歌詞を整える（任意・Claude） ----
+  function updateCkeyUI() {
+    const has = !!store.get('sm_ckey');
+    $('ckeyCard').hidden = has; $('ckeyOk').hidden = !has;
+  }
+  $('saveCkey').addEventListener('click', () => {
+    const k = $('ckey').value.trim();
+    if (!k) return alert('ClaudeのAPIキーを貼ってください');
+    store.set('sm_ckey', k); $('ckey').value = ''; updateCkeyUI();
+  });
+  $('editCkey').addEventListener('click', () => { $('ckeyCard').hidden = false; $('ckeyOk').hidden = true; });
+  updateCkeyUI();
+
+  async function polish() {
+    const out = $('polishOut');
+    const src = $('lyrics').value;
+    if (!src.trim()) { out.innerHTML = '<p class="note" style="color:var(--err)">先に歌詞を入れてください</p>'; return; }
+    if (!store.get('sm_ckey')) { out.innerHTML = '<p class="note" style="color:var(--err)">先にClaudeのAPIキーを保存してください</p>'; return; }
+    const btn = $('polishBtn');
+    btn.disabled = true; btn.textContent = '手直し中…（10〜30秒）';
+    try {
+      const r = await fetch('/api/polish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-anthropic-key': store.get('sm_ckey') },
+        body: JSON.stringify({ lyrics: src, rhyme: $('pRhyme').value, length: $('pLength').value, keep: $('pKeep').value, style: $('style').value }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `エラー（${r.status}）`);
+      out.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'cmp2';
+      const left = document.createElement('div');
+      left.innerHTML = '<label>元の歌詞</label>';
+      const pre = document.createElement('pre'); pre.textContent = src; left.appendChild(pre);
+      const right = document.createElement('div');
+      right.innerHTML = '<label>手直し案（ここで直してもOK）</label>';
+      const ta = document.createElement('textarea'); ta.value = data.lyrics; right.appendChild(ta);
+      wrap.append(left, right);
+      const acts = document.createElement('div');
+      acts.className = 'actions';
+      acts.innerHTML = '<button type="button" data-a="ok" style="background:var(--accent);color:#fff">この案を採用</button><button type="button" data-a="retry">やり直し</button><button type="button" data-a="close">閉じる</button>';
+      acts.querySelector('[data-a=ok]').addEventListener('click', () => {
+        $('lyrics').value = ta.value;
+        store.set('sm_lyrics', ta.value);
+        updateCounts();
+        out.innerHTML = '<p class="note">採用しました。歌詞の欄が新しくなりました。次に「ひらがなに変換」で読みを確認してください。</p>';
+      });
+      acts.querySelector('[data-a=retry]').addEventListener('click', polish);
+      acts.querySelector('[data-a=close]').addEventListener('click', () => { out.innerHTML = ''; });
+      out.append(wrap, acts);
+    } catch (e) {
+      out.innerHTML = '';
+      const p = document.createElement('p'); p.className = 'note'; p.style.color = 'var(--err)'; p.textContent = e.message;
+      out.appendChild(p);
+    } finally {
+      btn.disabled = false; btn.textContent = '歌詞を整える';
+    }
+  }
+  $('polishBtn').addEventListener('click', polish);
 
   $('go').addEventListener('click', async () => {
     const promptText = fullPrompt();
