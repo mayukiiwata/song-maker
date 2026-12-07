@@ -1,4 +1,4 @@
-# 歌詞から1曲メーカー（song-maker）
+# shiwoon 詞音（song-maker）
 
 歌詞とスタイルを入れて、Apiframe経由のMurekaで曲を作る自分用Webアプリ。
 1回の生成で2曲、6クレジット（約0.06ドル）。
