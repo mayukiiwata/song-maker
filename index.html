@@ -155,6 +155,8 @@
   </section>
 
   <section>
+    <label for="title">曲のタイトル（保存するときのファイル名になります）</label>
+    <input id="title" placeholder="例：心のままに（空欄なら歌詞の1行目を使います）" style="margin-bottom:12px">
     <button id="go" type="button">この内容で曲を作る</button>
     <div id="status"></div>
     <button id="resetAll" type="button" style="margin-top:12px;background:#fff;border:1px solid var(--line);color:var(--sub);font-weight:400">入力をリセット（新しい曲を作る）</button>
@@ -173,7 +175,7 @@
   };
 
   // ---- 下書きの保存・復元 ----
-  for (const id of ['lyrics', 'style', 'vocal', 'version', 'kana']) {
+  for (const id of ['lyrics', 'style', 'vocal', 'version', 'kana', 'title']) {
     const v = store.get('sm_' + id);
     if (v !== null) $(id).value = v;
     $(id).addEventListener('input', () => { store.set('sm_' + id, $(id).value); updateCounts(); });
@@ -296,12 +298,14 @@
     tracks.forEach((t, i) => {
       const div = document.createElement('div');
       div.className = 'track';
-      const name = `song_${new Date().toISOString().slice(0, 10)}_${i + 1}`;
-      const dl = `/api/download?url=${encodeURIComponent(t.audioUrl)}&name=${name}`;
-      div.innerHTML = `<h3>候補 ${i + 1}（${fmt(t.duration)}）</h3>
+      const name = t.fname || `song_${new Date().toISOString().slice(0, 10)}_${i + 1}`;
+      const dl = `/api/download?url=${encodeURIComponent(t.audioUrl)}&name=song`;
+      div.innerHTML = `<h3></h3>
         <audio controls preload="none" src="${t.audioUrl}"></audio>
-        <div class="actions"><button type="button" data-dl="${dl}" data-name="${name}">MP3を保存</button>
+        <div class="actions"><button type="button" data-dl="${dl}">MP3を保存</button>
         <a href="${t.audioUrl}" target="_blank" rel="noopener">別タブで開く</a></div>`;
+      div.querySelector('h3').textContent = `${t.title ? t.title + '　' : ''}候補 ${i + 1}（${fmt(t.duration)}）`;
+      div.querySelector('button').dataset.name = name;
       box.appendChild(div);
     });
     box.querySelectorAll('button[data-dl]').forEach(b => b.addEventListener('click', () => download(b)));
@@ -322,10 +326,20 @@
     btn.disabled = false; btn.textContent = 'MP3を保存';
   }
 
+  // ファイル名：タイトル（空欄なら歌詞の1行目）＋作った日時＋候補番号 → 何曲作っても上書きされない
+  function songName() {
+    const firstLine = ($('lyrics').value.split('\n').map(l => l.trim()).find(l => l && !/^\[[^\]]+\]$/.test(l)) || '');
+    const title = ($('title').value.trim() || firstLine.slice(0, 20) || 'shiwoon').replace(/[\\/:*?"<>|\n\r\t]/g, '').trim() || 'shiwoon';
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+    return { title, base: `${title}_${stamp}` };
+  }
+
   async function run(jobId) {
     $('go').disabled = true;
     try {
-      const tracks = await poll(jobId);
+      const meta = songName();
+      const tracks = (await poll(jobId)).map((t, i) => ({ ...t, title: meta.title, fname: `${meta.base}_${i + 1}` }));
       store.del('sm_job');
       store.set('sm_last', JSON.stringify(tracks));
       showTracks(tracks);
