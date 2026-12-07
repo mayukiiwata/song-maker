@@ -6,9 +6,10 @@ export function getKey(req, res) {
   const own = req.headers['x-apiframe-key'];
   if (own) return own;
 
-  const pass = req.headers['x-trial-pass'];
-  const trialPass = process.env.TRIAL_PASSWORD;
-  const ownerKey = process.env.APIFRAME_API_KEY;
+  const pass = (req.headers['x-trial-pass'] || '').trim();
+  const clean = v => (v || '').trim().replace(/^["']+|["']+$/g, '').trim(); // 環境変数に紛れた空白・改行・引用符を除く
+  const trialPass = clean(process.env.TRIAL_PASSWORD);
+  const ownerKey = clean(process.env.APIFRAME_API_KEY);
   if (pass && trialPass && ownerKey && pass === trialPass) return ownerKey;
 
   if (pass) {
